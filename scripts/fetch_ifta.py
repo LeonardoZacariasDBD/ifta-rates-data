@@ -1,5 +1,6 @@
 import datetime
 import json
+import os
 import re
 import urllib.request
 
@@ -30,7 +31,6 @@ html = urllib.request.urlopen(req, timeout=15).read().decode("utf-8", errors="ig
 
 rates = {}
 for state_name, code in STATE_MAP.items():
-    # Match row for the state and extract the Special Diesel rate (2nd numeric column)
     pattern = rf"{state_name}\s*\({code}\).*?</tr>"
     match = re.search(pattern, html, re.IGNORECASE | re.DOTALL)
     if match:
@@ -41,14 +41,21 @@ for state_name, code in STATE_MAP.items():
             rates[code] = float(nums[0])
 
 if len(rates) >= 40:
+    existing_quarters = {}
+    if os.path.exists("ifta_rates.json"):
+        with open("ifta_rates.json", "r") as f:
+            old_data = json.load(f)
+            existing_quarters = old_data.get("quarters", {})
+
+    existing_quarters[quarter] = dict(sorted(rates.items()))
+
     payload = {
-        "quarter": quarter,
         "updatedAt": now.strftime("%Y-%m-%d"),
         "source": "iftach.org",
-        "rates": dict(sorted(rates.items()))
+        "quarters": existing_quarters
     }
     with open("ifta_rates.json", "w") as f:
         json.dump(payload, f, indent=2)
-    print(f"Updated {len(rates)} jurisdictions for {quarter}")
+    print(f"Saved {len(rates)} jurisdictions for {quarter}")
 else:
     raise RuntimeError("Failed to parse enough jurisdictions from iftach.org")
