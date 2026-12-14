@@ -1,0 +1,28 @@
+name: Quarterly IFTA Rate Sync
+on:
+  schedule:
+    # Runs at 06:00 UTC on Jan 1, Apr 1, Jul 1, Oct 1
+    - cron: '0 6 1 1,4,7,10 *'
+  workflow_dispatch: # Lets you click "Run workflow" manually anytime
+
+permissions:
+  contents: write
+
+jobs:
+  sync-rates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fetch & Parse Official IFTA Matrix
+        run: python scripts/fetch_ifta.py
+      - name: Commit updated JSON if changed
+        run: |
+          git config user.name "DashboardDad-Bot"
+          git config user.email "bot@dashboarddad.app"
+          git add ifta_rates.json
+          git diff --staged --quiet || git commit -m "chore: update quarterly IFTA rates"
+          git push
